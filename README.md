@@ -1,9 +1,50 @@
 # cmpunlocker
 
-Unlock tool for the NVIDIA CMP 170HX (GA100) mining card. Restores full SM compute throughput and unlocked HBM2e memory geometry that are restricted in firmware/OTP configuration.
+Unlock tools for NVIDIA CMP mining cards:
 
+- **CMP 170HX** (GA100) — restore SM compute throughput and HBM2e memory geometry that firmware/OTP restrict. Linux `nvidia-open` 610.43.0x.
+- **CMP 90HX** (GA102) — enable the Graphics engine and re-apply SM/GR hardware overrides on every boot. Linux closed driver 610.43.02.
+
+The two installs **cannot coexist** on the same host.
 
 **[Join our Discord community](https://discord.gg/CdHSakKSFv)** for support and discussions.
+
+---
+
+## Which card?
+
+| Card | PCI ID | One-shot | Details |
+|---|---|---|---|
+| CMP 170HX | `10de:20c2` / `10de:2082` | `sudo ./install.sh` | this README |
+| CMP 90HX | `10de:220d` | `sudo ./tools/gr_unlock/install_90hx.sh` | [tools/gr_unlock/README.md](tools/gr_unlock/README.md) |
+| CMP 70HX | `10de:248a` | driver GR patch only (no NVPermissive helper) | [tools/gr_unlock/README.md](tools/gr_unlock/README.md) |
+
+---
+
+## CMP 90HX one-shot (Linux)
+
+On the GPU host (root, kernel headers, systemd, a second GPU or iGPU to drive the display):
+
+```bash
+sudo ./tools/gr_unlock/install_90hx.sh
+```
+
+That command:
+
+1. Fetches stock `NVIDIA-Linux-x86_64-610.43.02.run` from NVIDIA if needed (~440 MiB, SHA-256 pinned; not in git).
+2. Patches it (GR enable + GSP off) and runs `nvidia-installer`.
+3. Installs the NVPermissive helper under `/opt/cmp90hx-gr-unlock`.
+4. Enables `cmp90hx-nvperm.service` so the SM/GR hardware pass runs on every boot.
+5. Prompts for reboot.
+
+After reboot, check `journalctl -u cmp90hx-nvperm.service -b`. Remove with:
+
+```bash
+sudo ./tools/gr_unlock/remove_90hx.sh                 # service + helper
+sudo ./tools/gr_unlock/remove_90hx.sh --purge-driver  # also nvidia-uninstall
+```
+
+The patched driver persists across reboot. The hardware SM/GR override does not: the systemd unit re-applies it each boot. This path is experimental on physical 90HX; see [tools/gr_unlock/README.md](tools/gr_unlock/README.md) for inspect/full, SBR safety, and what is not unlocked (PCIe Gen2, NVENC/RT).
 
 ---
 
@@ -47,7 +88,7 @@ Below are memory and performance results after applying the unlock:
 
 ---
 
-## Requirements
+## Requirements (CMP 170HX)
 
 - Linux (x86-64)
 - Root access
@@ -60,9 +101,9 @@ Below are memory and performance results after applying the unlock:
 
 ---
 
-## Install
+## Install (CMP 170HX)
 
-To install cmpunlocker, run the following command:
+To install the 170HX unlock, run the following command:
 
 ```bash
 sudo ./install.sh
@@ -131,7 +172,7 @@ workload exits with an error. Do not use `CMPUNLOCKER_ALLOW_HOT_RELOAD=1` for
 stability qualification; that developer override cannot prove stale GSP/WPR
 state was cleared.
 
-## What Gets Unlocked
+## What Gets Unlocked (CMP 170HX)
 
 | Feature | Status |
 |---|---|
@@ -187,13 +228,20 @@ intentionally not published.
 
 ## Uninstall
 
-To uninstall cmpunlocker, run the following command:
+**170HX:**
 
 ```bash
 sudo ./remove.sh --yes
 ```
 
 Then perform a cold reboot (full power off, then boot).
+
+**90HX:**
+
+```bash
+sudo ./tools/gr_unlock/remove_90hx.sh
+sudo ./tools/gr_unlock/remove_90hx.sh --purge-driver
+```
 
 ## Support & Community
 
