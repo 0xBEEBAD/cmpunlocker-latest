@@ -13,3 +13,7 @@ __pycache__/
 ._*
 gsp_analysis/
 .ufoo/
+
+# CMP 90HX stock NVIDIA installer (proprietary, ~440 MiB)
+tools/gr_unlock/vendor/*.run
+tools/gr_unlock/NVIDIA-Linux-*

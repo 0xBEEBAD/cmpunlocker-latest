@@ -1,0 +1,12 @@
+vendor/
+__pycache__/
+nvperm_run
+kmod/*.o
+kmod/*.ko
+kmod/*.mod
+kmod/*.mod.c
+kmod/*.mod.o
+kmod/modules.order
+kmod/Module.symvers
+kmod/.*.cmd
+kmod/.tmp_versions/

@@ -3,7 +3,9 @@
 # NVIDIA CMP 90HX / 70HX on Linux, using NVIDIA driver 610.43.02.
 #
 # Usage:
-#   sudo ./install_gr_unlock.sh /path/to/NVIDIA-Linux-x86_64-610.43.02.run
+#   sudo ./install_gr_unlock.sh
+#   sudo ./install_gr_unlock.sh --with-nvperm
+#   sudo ./install_gr_unlock.sh --with-nvperm /path/to/NVIDIA-Linux-x86_64-610.43.02.run
 #
 # What it does:
 #   1. Extracts the given stock .run installer into a scratch dir.
@@ -21,6 +23,9 @@
 #      modprobe.d; now it's baked in.
 #   5. Repacks the installer under a new name so you can install it
 #      normally with `sudo sh NVIDIA-...-gr-unlock.run`.
+#   6. With --with-nvperm, fetch/verify the NVPermissive core used by
+#      run_90hx_nvperm.sh (hardware SM + GR/ACR pass). That pass is not
+#      the driver patch; it runs later on the GPU host.
 #
 # What it does NOT do:
 #   - Install the patched driver.  We hand you a self-extracting .run
@@ -39,9 +44,23 @@ die() { echo "error: $*" >&2; exit 1; }
 info() { echo "[info] $*"; }
 ok()   { echo "[ok]   $*"; }
 
-[ $# -eq 1 ] || die "usage: $0 /path/to/NVIDIA-Linux-x86_64-610.43.02.run"
-
-INPUT="$1"
+WITH_NVPERM=0
+INPUT=""
+for arg in "$@"; do
+    case "$arg" in
+        --with-nvperm) WITH_NVPERM=1 ;;
+        -*) die "unknown option: $arg" ;;
+        *)
+            [ -z "$INPUT" ] || die "multiple input files given"
+            INPUT="$arg"
+            ;;
+    esac
+done
+if [ -z "$INPUT" ]; then
+    info "no .run given; fetching stock 610.43.02 into vendor/"
+    "$SCRIPT_DIR/vendor/fetch-driver.sh"
+    INPUT="$SCRIPT_DIR/vendor/NVIDIA-Linux-x86_64-610.43.02.run"
+fi
 [ -f "$INPUT" ] || die "input file not found: $INPUT"
 
 command -v python3 >/dev/null || die "python3 is required"
@@ -124,6 +143,14 @@ grep -qF -- "$DRM_NEW" "$DRM_C" \
     || die "post-patch verify failed: nvidia_drm modeset default not updated"
 ok "nvidia_drm modeset default flipped to false (nvidia-drm-os-interface.c)"
 
+if [ "$WITH_NVPERM" -eq 1 ]; then
+    info "fetching NVPermissive core for the hardware pass"
+    "$SCRIPT_DIR/nvperm/fetch-core.sh"
+    python3 "$SCRIPT_DIR/nvperm/verify_core.py" \
+        "$SCRIPT_DIR/nvperm/vendor/nvpermissive-core.o"
+    ok "NVPermissive core verified (run_90hx_nvperm.sh)"
+fi
+
 
 # Repack.  Makeself supports self-recreating an archive from an
 # extracted directory, but we cannot rely on the extract-only mode
@@ -160,4 +187,10 @@ Next steps:
      modprobe.d option can still override them, so double-check.
   3. If the module refuses to load, check dmesg for RmInitAdapter
      errors; some 90HX boards need Resizable BAR disabled in BIOS.
+  4. Hardware SM + GR/ACR pass (NVPermissive sequence, GSP still off):
+       sudo $SCRIPT_DIR/run_90hx_nvperm.sh inspect
+       sudo $SCRIPT_DIR/run_90hx_nvperm.sh full
+     inspect/full unbind only 10de:220d. Do not power off after full.
+     This is the Linux equivalent of CMP90HX-WindowsUnlock's pre-boot
+     compute -> graphics -> gr-reset -> gr-acr sequence.
 EOF

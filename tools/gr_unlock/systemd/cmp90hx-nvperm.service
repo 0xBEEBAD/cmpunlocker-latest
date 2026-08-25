@@ -1,0 +1,21 @@
+[Unit]
+Description=CMP 90HX NVPermissive hardware unlock
+Documentation=file:///opt/cmp90hx-gr-unlock
+DefaultDependencies=no
+After=local-fs.target
+After=systemd-udev-settle.service
+Wants=systemd-udev-settle.service
+After=systemd-modules-load.service
+After=nvidia-persistenced.service
+After=nvidia-powerd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=900
+ExecStart=/opt/cmp90hx-gr-unlock/run_90hx_nvperm.sh full --boot
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
